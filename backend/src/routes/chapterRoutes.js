@@ -1,0 +1,10 @@
+const express=require("express");
+const router=express.Router();
+const {getAllChapters,getChapterById,createChapter,updateChapter,deleteChapter}=require("../controllers/chapterController");
+const {chapterValidation,validateChapterId}=require("../middleware/chapterValidation");
+router.get("/",getAllChapters);
+router.get("/:id", validateChapterId, getChapterById);
+router.post("/", chapterValidation, createChapter);
+router.put("/:id", validateChapterId, chapterValidation, updateChapter);
+router.delete("/:id", validateChapterId, deleteChapter);
+module.exports=router;
