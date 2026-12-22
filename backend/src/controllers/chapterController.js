@@ -1,4 +1,57 @@
 const pool = require("../config/db");
+async function addChapter(req, res) {
+  try {
+    const { name, description } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        message: "Chapter name is required"
+      });
+    }
+    const existingChapter = await pool.query(
+      "SELECT id FROM chapters WHERE LOWER(name) = LOWER($1)",
+      [name.trim()]
+    );
+
+    if (existingChapter.rows.length > 0) {
+      return res.status(409).json({
+        message: "Chapter already exists"
+      });
+    }
+    const result = await pool.query(
+      `INSERT INTO chapters (name, description)
+       VALUES ($1, $2)
+       RETURNING *`,
+      [name.trim(), description?.trim() || null]
+    );
+    return res.status(201).json({
+      message: "Chapter added successfully",
+      chapter: result.rows[0]
+    });
+
+  } catch (error) {
+    console.error("Add chapter error:", error);
+    return res.status(500).json({
+      message: "Unable to add chapter"
+    });
+  }
+}
+
+async function getChapters(req, res) {
+  try {
+    const result = await pool.query(
+      "SELECT * FROM chapters ORDER BY id ASC"
+    );
+    return res.status(200).json({
+      status: "success",
+      data: result.rows
+    });
+  } catch (error) {
+    console.error("Get chapters error:", error);
+    return res.status(500).json({
+      message: "Unable to fetch chapters"
+    });
+  }
+}
 async function getAllChapters(req, res) {
     try {
         const result = await pool.query(
@@ -99,6 +152,8 @@ async function deleteChapter(req, res) {
     }
 }
 module.exports = {
+    addChapter,
+    getChapters,
     getAllChapters,
     getChapterById,
     createChapter,

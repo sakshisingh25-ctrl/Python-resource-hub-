@@ -1,6 +1,7 @@
 const cors = require("cors");
 const express = require("express");
 const dashboardRoutes = require("./routes/dashboardRoutes");
+const chapterRoutes = require("./routes/chapterRoutes");
 const app = express()
 app.use(cors());
 app.use(express.json());
@@ -16,6 +17,7 @@ app.get("/", (req, res) => {
 })
 const likeRoutes = require("./routes/likeRoutes");
 app.use("/resources", likeRoutes);
+app.use("/chapters", chapterRoutes);
 const learningRoutes=require("./routes/learningRoutes")
 app.use("/learning", learningRoutes);
 app.listen(5000, () => {

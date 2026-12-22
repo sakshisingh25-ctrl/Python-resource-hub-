@@ -28,6 +28,11 @@ export default function App() {
   const [chapters, setChapters] = useState([]);
   const [resources, setResources] = useState([]);
   const [savedResourceIds, setSavedResourceIds] = useState([]);
+  const [learningHistory, setLearningHistory] = useState([]);
+  const [chapterName, setChapterName] = useState("");
+  const [chapterDescription, setChapterDescription] = useState("");
+  const [chapterError, setChapterError] = useState("");
+  const [chapterSuccess, setChapterSuccess] = useState("");
   const [dashboardStats, setDashboardStats] = useState({
     total_chapters: 0,
     watched_chapters: 0,
@@ -102,7 +107,6 @@ export default function App() {
         console.error("Dashboard stats error:", error);
       }
     }
-
     if (currentUser) {
       fetchDashboardStats();
     }
@@ -464,7 +468,90 @@ export default function App() {
 
     fetchChapters();
   }, []);
+  const fetchLearningHistory = async () => {
+    try {
+      const token = localStorage.getItem("token");
 
+      const response = await fetch("http://localhost:5000/resources/history", {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      const result = await response.json();
+
+      if (response.ok) {
+        setLearningHistory(result.data);
+      } else {
+        console.error(result.message);
+      }
+    } catch (error) {
+      console.error("Error fetching learning history:", error);
+    }
+  };
+  useEffect(() => {
+    if (page === "History") {
+      fetchLearningHistory();
+    }
+  }, [page]);
+  const handleEnterToNextInput = (e) => {
+    if (e.key !== "Enter") return;
+    const fields = Array.from(
+      e.currentTarget.querySelectorAll(
+        'input:not([type="hidden"]):not([disabled]), select:not([disabled])'
+      )
+    );
+
+    const currentIndex = fields.indexOf(e.target);
+
+    if (currentIndex === -1) return;
+
+    e.preventDefault();
+
+    const nextField = fields[currentIndex + 1];
+
+    if (nextField) {
+      nextField.focus();
+    }
+  };
+
+  async function handleAddChapter(e) {
+    e.preventDefault();
+    setChapterError("");
+    setChapterSuccess("");
+    if (!chapterName.trim()) {
+      setChapterError("Please enter chapter name");
+      return;
+    }
+    try {
+      const response = await fetch("http://localhost:5000/chapters", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`
+        },
+        body: JSON.stringify({
+          name: chapterName,
+          description: chapterDescription
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setChapterError(data.message || "Unable to add chapter");
+        return;
+      }
+      setChapters((previousChapters) => [
+        ...previousChapters,
+        data.chapter
+      ]);
+      setChapterName("");
+      setChapterDescription("");
+      setChapterSuccess("Chapter added successfully!");
+      setPage("Chapters");
+    } catch (error) {
+      console.error("Add chapter error:", error);
+      setChapterError("Unable to connect to server");
+    }
+  }
   return (
     <>
       {
@@ -476,36 +563,38 @@ export default function App() {
                 <h1>
                   {authMode === "login" ? "Log In" : "Create Account"}
                 </h1>
-                <label htmlFor="name">Username</label>
-                <input type="text" placeholder='Enter your username' value={name} onChange={(e) => {
-                  setName(e.target.value)
-                  if (e.target.value.trim() !== "") {
-                    setNameError("");
-                  }
-                }} />
-
-                {nameError && <p className="error">{nameError}</p>}
-                <label htmlFor="Email">Email</label>
-                <input type="email" placeholder='Enter your Email' value={email} onChange={(e) => {
-                  setEmail(e.target.value)
-                }} />
-                {emailError && <p className="error">{emailError}</p>}
-                <label htmlFor="Password">Password</label>
-                <div className="password-container">
-                  <input type={showpassword ? "text" : "password"} placeholder='Enter your password' value={password} onChange={(e) => {
-                    setPassword(e.target.value)
+                <form onKeyDown={handleEnterToNextInput}>
+                  <label htmlFor="name">Username</label>
+                  <input type="text" placeholder='Enter your username' value={name} onChange={(e) => {
+                    setName(e.target.value)
+                    if (e.target.value.trim() !== "") {
+                      setNameError("");
+                    }
                   }} />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(prev => !prev)}>
-                    {showpassword ? (
-                      <EyeSlashIcon className="h-5 w-5" />
-                    ) : (
-                      <EyeIcon className="h-5 w-5" />
-                    )}
-                  </button>
-                </div>
-                {passwordError && <p className="error">{passwordError}</p>}
+
+                  {nameError && <p className="error">{nameError}</p>}
+                  <label htmlFor="Email">Email</label>
+                  <input type="email" placeholder='Enter your Email' value={email} onChange={(e) => {
+                    setEmail(e.target.value)
+                  }} />
+                  {emailError && <p className="error">{emailError}</p>}
+                  <label htmlFor="Password">Password</label>
+                  <div className="password-container">
+                    <input type={showpassword ? "text" : "password"} placeholder='Enter your password' value={password} onChange={(e) => {
+                      setPassword(e.target.value)
+                    }} />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(prev => !prev)}>
+                      {showpassword ? (
+                        <EyeSlashIcon className="h-5 w-5" />
+                      ) : (
+                        <EyeIcon className="h-5 w-5" />
+                      )}
+                    </button>
+                  </div>
+                  {passwordError && <p className="error">{passwordError}</p>}
+                </form>
                 <button
                   type="button"
                   onClick={() => {
@@ -518,41 +607,42 @@ export default function App() {
                 <div className="login">
                   <button onClick={handleLogin}>
                     Log In</button>
-                  {loginError && <p className="error">{loginError}</p>}
                   <button type="button" onClick={() => { handleRegister() }}>Sign Up</button>
+                  {loginError && <p className="error">{loginError}</p>}
                 </div>
               </div>
             </div>
           </div >
         )
       }
-
       {page === "forgotPassword" && (
         <div className="App">
           <div className="part">
             <div className="info">
               <h1>Forgot Password</h1>
-              <label>Email</label>
-              <input
-                type="email"
-                placeholder="Enter your registered email"
-                value={resetEmail}
-                onChange={(e) => setResetEmail(e.target.value)}
-              />
-              <label>New Password</label>
-              <input
-                type="password"
-                placeholder="Enter new password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-              />
-              <label>Confirm Password</label>
-              <input
-                type="password"
-                placeholder="Confirm new password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
+              <form onKeyDown={handleEnterToNextInput}>
+                <label>Email</label>
+                <input
+                  type="email"
+                  placeholder="Enter your registered email"
+                  value={resetEmail}
+                  onChange={(e) => setResetEmail(e.target.value)}
+                />
+                <label>New Password</label>
+                <input
+                  type="password"
+                  placeholder="Enter new password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+                <label>Confirm Password</label>
+                <input
+                  type="password"
+                  placeholder="Confirm new password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+              </form>
               {resetMessage && <p>{resetMessage}</p>}
               <button onClick={handleResetPassword}>
                 Reset Password
@@ -566,6 +656,11 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+      {currentUser?.role === "admin" && (
+        <button onClick={() => setPage("AddChapter")}>
+          + Add Chapter
+        </button>
       )}
       {
         page === "Dashboard" && (
@@ -582,8 +677,9 @@ export default function App() {
                 <button onClick={() => {
                   setPage("Chapters")
                 }}>📖 Chapters</button>
-                <button>⚙️ Settings</button>
-                <button>➕ History</button>
+                <button onClick={() =>
+                  setPage("History")
+                }>➕ History</button>
               </div>
             </div>
             <div className="main">
@@ -600,7 +696,7 @@ export default function App() {
 
                 <div className="chapter-card">
                   <button>
-                    <h2><strong>{dashboardStats.total_chapters}</strong></h2>
+                    <h2><strong>{chapters.length}</strong></h2>
                     <h2>📚 Chapters</h2>
                   </button>
                 </div>
@@ -626,6 +722,85 @@ export default function App() {
         )
       }
       {
+        page === "History" && (
+          <div className="history-page">
+            <h1>My Learning History</h1>
+            <button onClick={() => setPage("Dashboard")}>
+              Back to Dashboard
+            </button>
+            <div className="history-container">
+              {learningHistory.length === 0 ? (
+                <p>No learning history found.</p>
+              ) : (
+                learningHistory.map((resource) => (
+                  <div className="history-card" key={resource.id}>
+                    <h3>{resource.title}</h3>
+                    <p>{resource.description}</p>
+                    <p>Type: {resource.type}</p>
+                    <p>
+                      Status: {resource.status === "completed"
+                        ? "Completed"
+                        : "In Progress"}
+                    </p>
+                    <p>
+                      Last Viewed: {new Date(resource.last_viewed_at).toLocaleString()}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )
+      }
+      {page === "AddChapter" && (
+        <div className="add-chapter-page">
+          <h2>Add New Chapter</h2>
+          <p>Create a new learning chapter for students.</p>
+
+          <form
+            onSubmit={handleAddChapter}
+            onKeyDown={handleEnterToNextInput}
+          >
+            <div className="form-group">
+              <label>Chapter Name</label>
+              <input
+                type="text"
+                placeholder="Enter chapter name"
+                value={chapterName}
+                onChange={(e) => setChapterName(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Chapter Description</label>
+              <textarea
+                placeholder="Enter chapter description"
+                value={chapterDescription}
+                onChange={(e) => setChapterDescription(e.target.value)}
+              />
+            </div>
+
+            {chapterError && (
+              <p className="error">{chapterError}</p>
+            )}
+
+            {chapterSuccess && (
+              <p className="success">{chapterSuccess}</p>
+            )}
+
+            <button type="submit">Add Chapter</button>
+
+            <button
+              type="button"
+              onClick={() => setPage("Dashboard")}
+            >
+              Cancel
+            </button>
+          </form>
+        </div>
+      )}
+
+      {
         page === "Chapters" && selectedChapter === null && (
           <div className="Chapters-page">
             <h1 id="top">Python All the Chapters</h1>
@@ -646,7 +821,7 @@ export default function App() {
                 </div>
               ))}
             </div>
-             <button onClick={() => setPage("Dashboard")}>back</button>
+            <button onClick={() => setPage("Dashboard")}>back</button>
           </div>
         )
       }
@@ -704,13 +879,13 @@ export default function App() {
               </div>
               <input className="resource-search" type="text" placeholder="ask whatever we want" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
               <div className="resource-grid">
-                 <button onClick={() => setSelectedChapter(null)}>Back</button>
+                <button onClick={() => setSelectedChapter(null)}>Back</button>
                 {reso.map((resource) => (
                   <div className="resource-card"
                     key={resource.id}
                     onClick={() => setSelectedResource(resource)}
                   >
-                    <img src={resource.thumbnail} alt={resource.title} />
+                    <img src={`/thumbnails/${resource.type.toLowerCase()}.png`} alt={resource.type} />
 
                     <h3>{resource.title}</h3>
 

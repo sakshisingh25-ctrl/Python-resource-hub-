@@ -20,7 +20,7 @@ async function registerUser(req, res) {
     const newUser = await pool.query(
       `INSERT INTO users (name, email, password)
        VALUES ($1, $2, $3)
-       RETURNING id, name, email`,
+       RETURNING id, name, email,role`,
       [name, email, hashedPassword]
     );
     const token = jwt.sign(
@@ -76,7 +76,8 @@ async function loginUser(req, res) {
       message: "Login successful", token, user: {
         id: user.rows[0].id,
         name: user.rows[0].name,
-        email: user.rows[0].email
+        email: user.rows[0].email,
+        role:user.rows[0].role
       }
     });
   } catch (err) {
@@ -123,7 +124,7 @@ async function getCurrentUser(req, res) {
   const user_id = req.user.id;
   try {
     const user = await pool.query(
-      "SELECT id, name, email,created_at FROM users WHERE id = $1",
+      "SELECT id, name, email,role,created_at FROM users WHERE id = $1",
       [user_id]
     );
     if (user.rows.length === 0) {
