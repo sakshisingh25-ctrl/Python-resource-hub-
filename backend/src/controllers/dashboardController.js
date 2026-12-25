@@ -6,8 +6,8 @@ const getDashboardStats = async (req, res) => {
     const result = await pool.query(
       `SELECT
         (SELECT COUNT(*) FROM chapters) AS total_chapters,
-        (SELECT COUNT(*) FROM user_chapter_progress
-         WHERE user_id = $1) AS watched_chapters,
+        (SELECT COUNT(DISTINCT resource_id) FROM resource_history
+        WHERE user_id = $1) AS watched_chapters,
         (SELECT COUNT(*) FROM saved_resources
          WHERE user_id = $1) AS saved_resources`,
       [userId]

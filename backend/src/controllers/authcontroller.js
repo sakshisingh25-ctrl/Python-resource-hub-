@@ -52,14 +52,18 @@ async function loginUser(req, res) {
       "SELECT * FROM users WHERE email = $1",
       [email]
     );
-     const savedHash = user.rows[0].password;
-
-      console.log("Hash exists:", Boolean(savedHash));
-      console.log("Hash length:", savedHash?.length);
-      console.log(
-        "Test password comparison:",
-        await bcrypt.compare("Test@12345", savedHash)
-      );
+    if (user.rows.length === 0) {
+      return res.status(401).json({
+        message: "Invalid email or password"
+      });
+    }
+    const savedHash = user.rows[0].password;
+    console.log("Hash exists:", Boolean(savedHash));
+    console.log("Hash length:", savedHash?.length);
+    console.log(
+      "Test password comparison:",
+      await bcrypt.compare("Test@12345", savedHash)
+    );
     if (user.rows.length === 0) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
@@ -77,7 +81,7 @@ async function loginUser(req, res) {
         id: user.rows[0].id,
         name: user.rows[0].name,
         email: user.rows[0].email,
-        role:user.rows[0].role
+        role: user.rows[0].role
       }
     });
   } catch (err) {
@@ -137,4 +141,4 @@ async function getCurrentUser(req, res) {
   }
 
 }
-module.exports = { registerUser, loginUser, getCurrentUser,resetPassword }
+module.exports = { registerUser, loginUser, getCurrentUser, resetPassword }

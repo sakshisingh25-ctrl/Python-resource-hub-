@@ -29,6 +29,31 @@ export default function App() {
   const [resources, setResources] = useState([]);
   const [savedResourceIds, setSavedResourceIds] = useState([]);
   const [learningHistory, setLearningHistory] = useState([]);
+  const [savedResources, setSavedResources] = useState([]);
+  const fetchSavedResources = async () => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(
+        "http://localhost:5000/resources/saved",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+      const result = await response.json();
+
+      if (response.ok) {
+        setSavedResources(result.data);
+        setSavedResourceIds(result.data.map(resource => Number(resource.id)));
+      } else {
+        console.error(result.message);
+      }
+    } catch (error) {
+      console.error("Error fetching saved resources:", error);
+    }
+  };
   const [chapterName, setChapterName] = useState("");
   const [chapterDescription, setChapterDescription] = useState("");
   const [chapterError, setChapterError] = useState("");
@@ -87,7 +112,6 @@ export default function App() {
         );
 
         const result = await response.json();
-
         if (!response.ok) {
           console.error(result.message);
           return;
@@ -238,33 +262,11 @@ export default function App() {
     }
   }
   useEffect(() => {
-    async function fetchSavedResources() {
-      try {
-        const token = localStorage.getItem("token");
-
-        const response = await fetch(
-          "http://localhost:5000/resources/saved",
-          {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
-          }
-        );
-
-        const result = await response.json();
-
-        if (response.ok) {
-          setSavedResourceIds(
-            result.data.map(resource => Number(resource.id))
-          );
-        }
-      } catch (error) {
-        console.error("Error fetching saved resources:", error);
-      }
-    }
-
     if (currentUser) {
       fetchSavedResources();
+    } else {
+      setSavedResources([]);
+      setSavedResourceIds([]);
     }
   }, [currentUser]);
   async function fetchActiveChapter() {
@@ -452,12 +454,33 @@ export default function App() {
     setPage("start");
     setAuthMode("login");
   }
+  async function handleOpenResource(resource) {
+    try {
+      const token = localStorage.getItem("token");
+      const response = await fetch(
+        `http://localhost:5000/resources/${resource.id}/start`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+      const result = await response.json();
+      if (!response.ok) {
+        console.error("Unable to save history:", result.message);
+      }
+    } catch (error) {
+      console.error("History error:", error);
+    }
+  }
   useEffect(() => {
     async function fetchChapters() {
       try {
         const response = await fetch("http://localhost:5000/chapters");
         const result = await response.json();
-
+        console.log("Chapters API status:", response.status);
+        console.log("Chapters API response:", result);
         if (response.ok) {
           setChapters(result.data);
         }
@@ -478,7 +501,7 @@ export default function App() {
         }
       });
       const result = await response.json();
-
+      console.log("History resources:", result.data);
       if (response.ok) {
         setLearningHistory(result.data);
       } else {
@@ -657,7 +680,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {currentUser?.role === "admin" && (
+      {page === "Chapters" && currentUser?.role === "admin" && (
         <button onClick={() => setPage("AddChapter")}>
           + Add Chapter
         </button>
@@ -695,21 +718,21 @@ export default function App() {
               <div className="chapter-container">
 
                 <div className="chapter-card">
-                  <button>
+                  <button onClick={() => setPage("Chapters")}>
                     <h2><strong>{chapters.length}</strong></h2>
                     <h2>📚 Chapters</h2>
                   </button>
                 </div>
 
                 <div className="chapter-card">
-                  <button>
+                  <button onClick={() => setPage("History")}>
                     <h2><strong>{dashboardStats.watched_chapters}</strong></h2>
                     <h2>🎯 Watched</h2>
                   </button>
                 </div>
 
                 <div className="chapter-card">
-                  <button>
+                  <button onClick={() => setPage("Saved")}>
                     <h2><strong>{dashboardStats.saved_resources}</strong></h2>
                     <h2>⭐ Saved</h2>
                   </button>
@@ -742,6 +765,13 @@ export default function App() {
                         ? "Completed"
                         : "In Progress"}
                     </p>
+                    <a
+                      href={resource.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open Again
+                    </a>
                     <p>
                       Last Viewed: {new Date(resource.last_viewed_at).toLocaleString()}
                     </p>
@@ -752,6 +782,41 @@ export default function App() {
           </div>
         )
       }
+      {page === "Saved" && (
+        <div className="history-page">
+          <h1>My Saved Resources ⭐</h1>
+
+          <button onClick={() => setPage("Dashboard")}>
+            Back to Dashboard
+          </button>
+
+          <div className="history-container">
+            {savedResources.length === 0 ? (
+              <p>You haven't saved any resources yet.</p>
+            ) : (
+              savedResources.map((resource) => (
+                <div className="history-card" key={resource.id}>
+                  <h3>{resource.title}</h3>
+                  <p>{resource.description}</p>
+                  <p>Type: {resource.type}</p>
+
+                  <a
+                    href={resource.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open Resource
+                  </a>
+
+                  <button onClick={() => handleSave(resource)}>
+                    Remove from Saved
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
       {page === "AddChapter" && (
         <div className="add-chapter-page">
           <h2>Add New Chapter</h2>
@@ -826,7 +891,7 @@ export default function App() {
         )
       }
       {
-        selectedChapter !== null && (
+        page === "Chapters" && selectedChapter !== null && (
           <div className="resource-page">
             <h1>{selectedChapter.name} Resources</h1>
             <div className="resource-container">
@@ -903,7 +968,17 @@ export default function App() {
                     }}>
                       {savedResourceIds.includes(Number(resource.id)) ? "🔖 Saved" : "☆ Save"}
                     </button>
-                    <a href={resource.url} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>open resource</a>
+                    <a
+                      href={resource.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleOpenResource(resource);
+                      }}
+                    >
+                      Open Resource
+                    </a>
                   </div>
                 ))}
               </div>
